@@ -20,7 +20,7 @@ Write-Host " PC: $NomePc | Utilizador: $NomeUtilizador" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 
-# ── 1. Criar conta ─────────────────────────────────────────────
+# -- 1. Criar conta --------------------------------------------
 Write-Host "[1/3] A criar conta '$NomeUtilizador'..." -ForegroundColor Yellow
 $passwordTemp = ConvertTo-SecureString "GeneT@2025!" -AsPlainText -Force
 
@@ -43,19 +43,22 @@ if (-not $adicionado) {
     Write-Host "  AVISO: Nao foi possivel adicionar ao grupo de utilizadores" -ForegroundColor Yellow
 }
 
-try {
-    $userObj = [ADSI]"WinNT://$env:COMPUTERNAME/$NomeUtilizador,user"
-    $userObj.PasswordExpired = 1
-    $userObj.SetInfo()
-    Write-Host "  Password expira no primeiro login" -ForegroundColor Gray
-} catch {
-    Write-Host "  AVISO: Nao foi possivel forcar mudanca de password" -ForegroundColor Yellow
+# Forcar mudanca de password no primeiro login.
+# IMPORTANTE: a conta NAO pode ter "PasswordNeverExpires", senao o Windows
+# ignora a mudanca forcada. Por isso garantimos explicitamente $false.
+Set-LocalUser -Name $NomeUtilizador -PasswordNeverExpires $false
+net user $NomeUtilizador /logonpasswordchg:yes | Out-Null
+if ($LASTEXITCODE -eq 0) {
+    Write-Host "  Password temporaria: o utilizador tera de a alterar no primeiro login" -ForegroundColor Gray
+} else {
+    Write-Host "  AVISO: Nao foi possivel forcar mudanca de password" -ForegroundColor Red
 }
 
-Set-LocalUser -Name $NomeUtilizador -PasswordNeverExpires $true
+# Para que a password que o utilizador definir nunca expire, usamos a politica
+# da maquina (nao a flag da conta, que anularia a mudanca forcada).
+net accounts /maxpwage:unlimited | Out-Null
 
-
-# ── 2. ID AnyDesk ──────────────────────────────────────────────
+# -- 2. ID AnyDesk ---------------------------------------------
 Write-Host "[2/3] A obter ID AnyDesk..." -ForegroundColor Yellow
 Start-Sleep -Seconds 3
 $anydeskId = ""
@@ -75,7 +78,7 @@ if ($anydeskId) {
     Write-Host "  AVISO: Nao foi possivel obter ID AnyDesk" -ForegroundColor Red
 }
 
-# ── 3. Resumo ──────────────────────────────────────────────────
+# -- 3. Resumo -------------------------------------------------
 Write-Host "[3/3] A concluir..." -ForegroundColor Yellow
 Write-Host ""
 Write-Host "========================================" -ForegroundColor Green
